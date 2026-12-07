@@ -1,6 +1,6 @@
 # Use Ruby 3.4 slim as base image. Patch version must match .ruby-version;
 # the Ruby Version Consistency job fails the PR otherwise.
-FROM ruby:3.4.12-slim
+FROM ruby:4.0.10-slim
 
 # Install minimal system dependencies
 RUN apt-get update -qq && \
