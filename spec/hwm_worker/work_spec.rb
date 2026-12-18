@@ -175,6 +175,9 @@ RSpec.describe Work do
       allow(session).to receive(:has_text?) do |matcher, **|
         matcher.is_a?(Regexp) ? matcher.match?(text) : text.include?(matcher)
       end
+      allow(session).to receive(:current_url).and_return('https://www.heroeswm.ru/work.php')
+      allow(session).to receive(:title).and_return('Facility')
+      allow(session).to receive(:text).and_return(text)
     end
 
     Work::EMPLOYED_MARKERS.each do |marker|
@@ -213,11 +216,20 @@ RSpec.describe Work do
       expect(FileBase).to have_received(:write_last_work).with('test_user')
     end
 
-    it 'raises when no marker is on the page' do
+    it 'raises when no marker is on the page and logs the page snapshot' do
       stub_page_text('Free posts: 71')
 
       expect { described_class.send(:apply_work_without_captcha, session, user) }
         .to raise_error(Work::NotAppliedForJobError, /test_login/)
+
+      expect(logged_lines).to include(
+        a_string_including(
+          'test_login was not employed after submit',
+          'url=https://www.heroeswm.ru/work.php',
+          'title="Facility"',
+          'text="Free posts: 71"'
+        )
+      )
     end
 
     it 'raises on a near miss of the marker wording' do
@@ -480,6 +492,10 @@ RSpec.describe Work do
       it 'raises element not found instead of reporting no work' do
         expect { described_class.send(:find_work, session) }
           .to raise_error(Capybara::ElementNotFound)
+
+        expect(logged_lines).to include(
+          a_string_including('work map missing table.wb', 'text="Please log in"')
+        )
       end
     end
   end

@@ -184,7 +184,15 @@ module Work
             "#{user.login} submitted before the cooldown was over, no job taken"
     end
 
+    WorkLogger.current.warn do
+      "#{user.login} was not employed after submit #{page_snapshot(session)}"
+    end
     raise NotAppliedForJobError, "#{user.login} was not employed after submit, marker text missing"
+  end
+
+  def page_snapshot(session)
+    text = session.text.to_s.gsub(/\s+/, ' ').strip[0, 200]
+    "url=#{session.current_url} title=#{session.title.inspect} text=#{text.inspect}"
   end
 
   ##
@@ -219,6 +227,11 @@ module Work
     raise NoAvailableWork, 'no facility on the map has a free post this hour' if work_link.nil?
 
     work_link.click
+  rescue Capybara::ElementNotFound
+    WorkLogger.current.warn do
+      "work map missing table.wb #{page_snapshot(session)}"
+    end
+    raise
   rescue Selenium::WebDriver::Error::ElementNotInteractableError
     raise NoAvailableWork
   end
