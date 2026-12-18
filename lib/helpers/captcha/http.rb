@@ -3,8 +3,8 @@ require 'uri'
 
 module Captcha
   ##
-  # Tiny Net::HTTP wrapper for the rucaptcha calls: explicit timeouts, one
-  # retry on 5xx/transport errors, body returned as a string.
+  # Tiny Net::HTTP wrapper for the rucaptcha calls: explicit timeouts, three
+  # retries on 5xx/transport errors, body returned as a string.
   #
   # Replaced RestClient (issue #95): it maps status codes through an internal
   # table, so a 521 from Cloudflare surfaced as a raw KeyError instead of an
@@ -18,10 +18,10 @@ module Captcha
     OPEN_TIMEOUT = 10
     READ_TIMEOUT = 20
     WRITE_TIMEOUT = 20
-    RETRIES = 1
-    # Short pause before the single retry: a 5xx means the origin is unhealthy
-    # for at least a moment, so an immediate retry usually hits the same wall.
-    RETRY_PAUSE = 1
+    RETRIES = 3
+    # Pause before retrying: a 5xx means the origin is unhealthy for at least
+    # a moment, so an immediate retry usually hits the same wall.
+    RETRY_PAUSE = 5
 
     TRANSPORT_ERRORS = [
       Timeout::Error,

@@ -53,15 +53,25 @@ RSpec.describe Captcha::Http do
       expect(http).to have_received(:request).once
     end
 
-    it 'retries a 5xx once and then raises' do
+    it 'retries a 5xx up to the retry limit and then raises' do
       http = stub_http(
-        response(Net::HTTPServerError, '521'),
-        response(Net::HTTPServerError, '521')
+        *Array.new(described_class::RETRIES + 1) { response(Net::HTTPServerError, '521') }
       )
 
       expect { described_class.get('http://example.com/x') }
         .to raise_error(Captcha::Http::HttpError, 'HTTP 521 for example.com/x')
-      expect(http).to have_received(:request).twice
+      expect(http).to have_received(:request).exactly(described_class::RETRIES + 1).times
+      expect(described_class).to have_received(:sleep).with(described_class::RETRY_PAUSE)
+        .exactly(described_class::RETRIES).times
+    end
+
+    it 'succeeds after several 5xx responses' do
+      stub_http(
+        *Array.new(described_class::RETRIES) { response(Net::HTTPServerError, '521') },
+        response(Net::HTTPSuccess, '200', ok_body)
+      )
+
+      expect(described_class.get('http://example.com/x')).to eq(ok_body)
     end
 
     it 'succeeds on the retry after a 5xx' do
@@ -73,13 +83,13 @@ RSpec.describe Captcha::Http do
       expect(described_class.get('http://example.com/x')).to eq(ok_body)
     end
 
-    it 'retries a transport error once' do
+    it 'retries a transport error up to the retry limit' do
       http = double('http')
       allow(http).to receive(:request).and_raise(Errno::ECONNRESET)
       allow(Net::HTTP).to receive(:start).and_yield(http)
 
       expect { described_class.get('http://example.com/x') }.to raise_error(Errno::ECONNRESET)
-      expect(http).to have_received(:request).twice
+      expect(http).to have_received(:request).exactly(described_class::RETRIES + 1).times
     end
   end
 
