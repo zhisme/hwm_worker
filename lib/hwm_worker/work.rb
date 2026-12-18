@@ -51,7 +51,7 @@ module Work
     attempt = 1
     begin
       find_work(session)
-      penalty = warn_workaholic(session, user)
+      penalty = warn_workaholic(session, user) if attempt == 1
       apply_work(session, user)
       hunt_for_penalty(session, user) if penalty
     rescue NotAppliedForJobError

@@ -151,6 +151,29 @@ RSpec.describe Work do
         expect(events).to eq([:apply])
       end
     end
+
+    context 'when the apply retries after a rejected submit' do
+      let(:page_html) { wage_cell('<font color="#E65054"><b>*0.1 (штраф трудоголика)</b></font>') }
+
+      before do
+        attempts = 0
+        allow(Deadline).to receive(:exceeded?).and_return(false)
+        allow(described_class).to receive(:apply_work) do
+          attempts += 1
+          events << :apply
+          raise Work::NotAppliedForJobError, 'test_login was not employed after submit' if attempts == 1
+        end
+      end
+
+      it 'reports the penalty warning once and still hunts after the retry' do
+        described_class.call(session: session, user: user)
+
+        expect(events.grep(/workaholic penalty/).size).to eq(1)
+        expect(Rollbar).to have_received(:warning).once
+        expect(Hunt).to have_received(:call).once
+        expect(events).to include(:apply, :inventory_check, :hunt)
+      end
+    end
   end
 
   describe 'application verification' do
