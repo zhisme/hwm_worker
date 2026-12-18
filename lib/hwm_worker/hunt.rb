@@ -16,8 +16,10 @@ module Hunt
   AUTO_BUTTON_TEXT = 'Автобой'.freeze
 
   # The battle report wording follows the account language, so both locales.
-  WIN_MARKERS = ['Победа', 'Victory'].freeze
-  LOSS_MARKERS = ['Поражение', 'Defeat'].freeze
+  # The report lists both sides; which block carries the login decides the win.
+  WIN_MARKERS = ['Победившая сторона', 'Winning side'].freeze
+  LOSS_MARKERS = ['Проигравшая сторона', 'Losing side'].freeze
+  REPORT_MARKERS = Regexp.union(WIN_MARKERS + LOSS_MARKERS)
 
   # Skill gained is rendered next to the word, as "+0.34 умения" or
   # "skill: 0.34". Either order appears depending on the report layout.
@@ -40,17 +42,19 @@ module Hunt
   ##
   # Summarises a battle report page text.
   #
-  def result(text)
-    outcome = if text.match?(Regexp.union(WIN_MARKERS))
+  def result(text, login:)
+    winner_block = block_after(text, WIN_MARKERS, LOSS_MARKERS)
+    loser_block = block_after(text, LOSS_MARKERS, WIN_MARKERS)
+
+    outcome = if winner_block && mentions?(winner_block, login)
                 'win'
-              elsif text.match?(Regexp.union(LOSS_MARKERS))
+              elsif loser_block && mentions?(loser_block, login)
                 'loss'
               else
                 'unknown'
               end
 
-    skill = text[SKILL_AFTER, 1] || text[SKILL_BEFORE, 1]
-    skill = skill&.tr(',', '.')&.to_f
+    skill = outcome == 'win' ? parse_skill(winner_block) : nil
     credits = (skill / SKILL_PER_JOB + 1e-6).floor if skill
 
     {
@@ -62,6 +66,24 @@ module Hunt
   end
 
   private
+
+  def block_after(text, starts, ends)
+    match = Regexp.union(starts).match(text)
+    return nil unless match
+
+    rest = text[match.end(0)..]
+    stop = Regexp.union(ends).match(rest)
+    stop ? rest[0...stop.begin(0)] : rest
+  end
+
+  def mentions?(text, login)
+    Regexp.new("(?<![[:word:]-])#{Regexp.escape(login)}(?![[:word:]-])").match?(text)
+  end
+
+  def parse_skill(text)
+    raw = text[SKILL_AFTER, 1] || text[SKILL_BEFORE, 1]
+    raw&.tr(',', '.')&.to_f
+  end
 
   def start_hunt(session, user)
     session.visit(HUNT_URL)
@@ -80,8 +102,8 @@ module Hunt
   end
 
   def log_result(session, user)
-    session.has_text?(Regexp.union(WIN_MARKERS + LOSS_MARKERS), wait: REPORT_WAIT)
-    summary = result(session.text)
+    session.has_text?(REPORT_MARKERS, wait: REPORT_WAIT)
+    summary = result(session.text, login: user.login)
 
     WorkLogger.current.info do
       "autohunt user=#{user.login} result=#{summary[:outcome]} " \

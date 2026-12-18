@@ -73,7 +73,7 @@ RSpec.describe Runner do
 
     context 'when the budget is too small to finish work' do
       before do
-        allow(Deadline).to receive(:left).and_return(200)
+        allow(Deadline).to receive(:left).and_return(Runner::WORK_BUDGET - 1)
       end
 
       it 'skips without touching the browser' do
@@ -87,7 +87,7 @@ RSpec.describe Runner do
         runner.call
 
         expect(logged_lines).to include(
-          a_string_including('run phase=skip', 'user=test_login', 'reason=budget', 'work_budget=240s', 'budget_left=200s')
+          a_string_including('run phase=skip', 'user=test_login', 'reason=budget', "work_budget=#{Runner::WORK_BUDGET}s", "budget_left=#{Runner::WORK_BUDGET - 1}s")
         )
       end
 

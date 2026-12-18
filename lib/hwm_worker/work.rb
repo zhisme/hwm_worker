@@ -51,7 +51,7 @@ module Work
     attempt = 1
     begin
       find_work(session)
-      penalty = warn_workaholic(session, user)
+      penalty = warn_workaholic(session, user) if attempt == 1
       apply_work(session, user)
       hunt_for_penalty(session, user) if penalty
     rescue NotAppliedForJobError
@@ -88,6 +88,8 @@ module Work
       return
     end
 
+    InventoryCheck.call(session: session, user: user)
+
     attempt = FileBase.register_hunt(user.id)
     if attempt > MAX_HUNTS_PER_DAY
       WorkLogger.current.info { "hunt skipped user=#{user.login} reason=daily_cap hunts=#{attempt - 1}" }
@@ -97,7 +99,6 @@ module Work
     WorkLogger.current.info do
       "hunt started user=#{user.login} reason=workaholic_penalty attempt=#{attempt} budget_left=#{Deadline.left_for_log}"
     end
-    InventoryCheck.call(session: session, user: user)
     Hunt.call(session: session, user: user)
   rescue StandardError => e
     message = "hunt after workaholic penalty failed user=#{user.login} error=#{e.class} message=#{e.message}"
@@ -183,7 +184,15 @@ module Work
             "#{user.login} submitted before the cooldown was over, no job taken"
     end
 
+    WorkLogger.current.warn do
+      "#{user.login} was not employed after submit #{page_snapshot(session)}"
+    end
     raise NotAppliedForJobError, "#{user.login} was not employed after submit, marker text missing"
+  end
+
+  def page_snapshot(session)
+    text = session.text.to_s.gsub(/\s+/, ' ').strip[0, 200]
+    "url=#{session.current_url} title=#{session.title.inspect} text=#{text.inspect}"
   end
 
   ##
@@ -218,6 +227,11 @@ module Work
     raise NoAvailableWork, 'no facility on the map has a free post this hour' if work_link.nil?
 
     work_link.click
+  rescue Capybara::ElementNotFound
+    WorkLogger.current.warn do
+      "work map missing table.wb #{page_snapshot(session)}"
+    end
+    raise
   rescue Selenium::WebDriver::Error::ElementNotInteractableError
     raise NoAvailableWork
   end

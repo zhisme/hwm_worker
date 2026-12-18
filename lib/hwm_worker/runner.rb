@@ -9,9 +9,10 @@ class Runner
   # cooldown sleep would not leave this much, the run cannot finish and is
   # skipped instead of getting SIGTERMed mid-submit.
   #
-  # Measured work time after the cooldown sleep sits at 197-215s, so 240 keeps
-  # a margin without skipping runs that would have finished.
-  WORK_BUDGET = 240
+  # Measured work time after the cooldown sleep sits at 117s p95, 158s max
+  # over 170 runs, so 200 keeps margin without skipping runs that would have
+  # finished.
+  WORK_BUDGET = 200
 
   def self.call(user:)
     new(user).call
