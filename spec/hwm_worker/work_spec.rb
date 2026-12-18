@@ -75,6 +75,7 @@ RSpec.describe Work do
 
         expect(events).to include(:apply)
         expect(Hunt).not_to have_received(:call)
+        expect(FileBase).not_to have_received(:register_hunt)
         expect(events.grep(String).last).to include('hunt after workaholic penalty failed user=test_login')
       end
     end

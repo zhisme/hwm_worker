@@ -88,6 +88,8 @@ module Work
       return
     end
 
+    InventoryCheck.call(session: session, user: user)
+
     attempt = FileBase.register_hunt(user.id)
     if attempt > MAX_HUNTS_PER_DAY
       WorkLogger.current.info { "hunt skipped user=#{user.login} reason=daily_cap hunts=#{attempt - 1}" }
@@ -97,7 +99,6 @@ module Work
     WorkLogger.current.info do
       "hunt started user=#{user.login} reason=workaholic_penalty attempt=#{attempt} budget_left=#{Deadline.left_for_log}"
     end
-    InventoryCheck.call(session: session, user: user)
     Hunt.call(session: session, user: user)
   rescue StandardError => e
     message = "hunt after workaholic penalty failed user=#{user.login} error=#{e.class} message=#{e.message}"
