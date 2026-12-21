@@ -87,11 +87,10 @@ module Hunt
 
   def start_hunt(session, user)
     session.visit(HUNT_URL)
-    selector = '#neut_right_block > div.map_buttons_container > div:nth-child(2)'
-    hunt_link = session.find(selector)
-    hunt_text = hunt_link[:hint]
-
-    assert_correct_hunt_btn!(hunt_text)
+    selector = '#neut_right_block > div.map_buttons_container > div[hint]'
+    buttons = session.all(selector)
+    hunt_link = buttons.find { |button| button[:hint] == AUTO_BUTTON_TEXT }
+    raise AutoHuntBroken, "autobattle button missing, hints=#{buttons.map { |b| b[:hint] }.inspect}" unless hunt_link
 
     hunt_link.click
     sleep 15
@@ -105,6 +104,10 @@ module Hunt
     session.has_text?(REPORT_MARKERS, wait: REPORT_WAIT)
     summary = result(session.text, login: user.login)
 
+    if summary[:outcome] == 'unknown'
+      WorkLogger.current.warn { "autohunt report unknown user=#{user.login} #{page_snapshot(session)}" }
+    end
+
     WorkLogger.current.info do
       "autohunt user=#{user.login} result=#{summary[:outcome]} " \
         "skill=#{summary[:skill] || 'unknown'} qualifies=#{summary[:qualifies]} " \
@@ -114,9 +117,8 @@ module Hunt
     summary
   end
 
-  def assert_correct_hunt_btn!(hunt_text)
-    return true if hunt_text == AUTO_BUTTON_TEXT
-
-    raise AutoHuntBroken, "autobattle button hint is #{hunt_text.inspect}, expected #{AUTO_BUTTON_TEXT.inspect}"
+  def page_snapshot(session)
+    text = session.text.to_s.gsub(/\s+/, ' ').strip[0, 500]
+    "url=#{session.current_url} title=#{session.title.inspect} text=#{text.inspect}"
   end
 end
